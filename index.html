@@ -3,15 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LIVE 持ち物チェックリスト</title>
+  <title>To Do List</title>
   <style>
     :root {
       --bg: #f5f7fa;
       --card: #ffffff;
       --text: #1f2937;
       --muted: #6b7280;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
+      --check-main: #db7093;
+      --check-main-hover: #c55d80;
+      --note-main: #ffb6c1;
+      --note-text: #7a2939;
       --danger: #dc2626;
       --border: #e5e7eb;
     }
@@ -51,6 +53,7 @@
     .toolbar {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
       margin: 14px 0 18px;
     }
@@ -67,37 +70,77 @@
       transition: background 0.15s, border-color 0.15s;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       background: #f3f4f6;
     }
 
-    button.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
-
-    button.primary:hover {
-      background: var(--accent-hover);
+    button.active-mode {
+      border-color: var(--check-main);
+      color: var(--check-main-hover);
+      background: #fff5f8;
+      font-weight: 600;
     }
 
     button.danger {
       color: var(--danger);
     }
 
+    #resetSampleBtn,
+    #resetConfirmArea {
+      display: none;
+    }
+
+    body.editing #resetSampleBtn {
+      display: inline-flex;
+    }
+
+    body.editing #resetConfirmArea {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .inline-confirm {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--danger);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .inline-confirm button {
+      padding: 4px 8px;
+      font-size: 0.82rem;
+    }
+
     .add-root-form {
-      display: flex;
+      display: none;
       gap: 8px;
       margin-bottom: 16px;
     }
 
-    .add-root-form input {
+    body.editing .add-root-form {
+      display: flex;
+    }
+
+    .add-root-form input,
+    .inline-add-form input {
       flex: 1;
       padding: 10px 12px;
       font-size: 1rem;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--card);
+      color: var(--text);
+    }
+
+    .cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
     .tree-card {
@@ -106,6 +149,14 @@
       border-radius: 12px;
       padding: 12px 14px;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .tree-card.drag-over-before {
+      border-top: 3px solid var(--check-main);
+    }
+
+    .tree-card.drag-over-after {
+      border-bottom: 3px solid var(--check-main);
     }
 
     ul.tree {
@@ -123,6 +174,20 @@
 
     li.node {
       margin: 6px 0;
+      position: relative;
+    }
+
+    li.node.drag-over-before > .node-row {
+      box-shadow: inset 0 3px 0 var(--check-main);
+    }
+
+    li.node.drag-over-after > .node-row {
+      box-shadow: inset 0 -3px 0 var(--check-main);
+    }
+
+    li.node.dragging > .node-row {
+      opacity: 0.45;
+      background: #fff5f8;
     }
 
     .node-row {
@@ -135,6 +200,50 @@
 
     .node-row:hover {
       background: #f9fafb;
+    }
+
+    .drag-handle {
+      display: none;
+      width: 24px;
+      height: 28px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    body.editing .drag-handle {
+      display: inline-flex;
+    }
+
+    .drag-handle:hover {
+      background: #f3f4f6;
+      color: var(--text);
+    }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      background: var(--card);
+      border: 1.5px solid var(--check-main);
+      border-radius: 10px;
+      padding: 8px 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+      font-size: 0.95rem;
+      color: var(--text);
+      max-width: 320px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .collapse-btn {
@@ -164,8 +273,36 @@
       width: 22px;
       height: 22px;
       cursor: pointer;
-      accent-color: var(--accent);
+      accent-color: var(--check-main);
       flex-shrink: 0;
+    }
+
+    /* 一部チェック（ハイフン）状態のみグレーにする */
+    .node-row input[type="checkbox"]:indeterminate {
+      accent-color: var(--muted);
+    }
+
+    .hyphen-btn {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1.5px solid #cbd5e1;
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 1rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hyphen-btn.checked {
+      background: var(--note-main);
+      border-color: var(--note-main);
+      color: var(--note-text);
     }
 
     .node-label {
@@ -190,8 +327,13 @@
     }
 
     .node-actions {
-      display: flex;
+      display: none;
+      align-items: center;
       gap: 4px;
+    }
+
+    body.editing .node-actions {
+      display: flex;
     }
 
     .icon-btn {
@@ -199,6 +341,17 @@
       font-size: 0.85rem;
       border-radius: 6px;
       min-width: 30px;
+    }
+
+    .inline-add-form {
+      display: flex;
+      gap: 6px;
+      margin: 6px 0 8px 34px;
+    }
+
+    .inline-add-form input {
+      padding: 7px 10px;
+      font-size: 0.92rem;
     }
 
     .empty-state {
@@ -212,127 +365,56 @@
 <body>
   <div class="container">
     <header>
-      <h1>LIVE 持ち物チェックリスト</h1>
+      <h1>To Do List</h1>
       <div class="progress-summary" id="summary"></div>
     </header>
 
     <div class="toolbar">
-      <button id="uncheckAllBtn" class="primary">チェックを全部外す</button>
-      <button id="resetSampleBtn">初期データに戻す</button>
+      <button type="button" id="editModeBtn">編集</button>
+      <button type="button" id="uncheckAllBtn">チェックを全部外す</button>
+      <button type="button" id="resetSampleBtn">デフォルトに戻す</button>
+      <span id="resetConfirmArea"></span>
     </div>
 
     <form class="add-root-form" id="addRootForm">
-      <input type="text" id="rootInput" placeholder="新しい大項目を追加（例：前日・当日など）" required>
-      <button type="submit" class="primary">追加</button>
+      <input type="text" id="rootInput" placeholder="新しい大項目を追加（例：仕事・連絡など）" required>
+      <button type="submit">追加</button>
     </form>
 
-    <div class="tree-card">
-      <ul class="tree" id="treeRoot"></ul>
-    </div>
+    <div class="cards-stack" id="cardsRoot"></div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'live_checklist_tree_v7';
+    const STORAGE_KEY = 'todo_checklist_tree_v1';
+    const MAX_DEPTH = 3;
 
     const DEFAULT_DATA = [
       {
-        id: 'timing-eve',
-        text: '【前日】',
+        id: 'todo-tasks',
+        text: 'やる事',
+        kind: 'check',
         checked: false,
         collapsed: false,
-        children: [
-          {
-            id: 'eve-amp',
-            text: 'アンプ',
-            checked: false,
-            children: [
-              { id: 'eve-amp-body', text: 'アンプ本体', checked: false, children: [] },
-              { id: 'eve-amp-power', text: 'アンプ電源コード', checked: false, children: [] }
-            ]
-          },
-          {
-            id: 'eve-mic',
-            text: 'マイク',
-            checked: false,
-            children: [
-              { id: 'eve-mic-body', text: 'マイク本体', checked: false, children: [] },
-              {
-                id: 'eve-mic-cable',
-                text: 'マイクシールド',
-                checked: false,
-                children: [
-                  { id: 'eve-mic-terminal', text: '端子確認', checked: false, children: [] }
-                ]
-              }
-            ]
-          },
-          {
-            id: 'eve-guitar',
-            text: 'ギター',
-            checked: false,
-            children: [
-              { id: 'eve-guitar-body', text: 'ギター本体', checked: false, children: [] },
-              { id: 'eve-guitar-pick', text: 'ピック', checked: false, children: [] },
-              {
-                id: 'eve-guitar-cable',
-                text: 'シールド',
-                checked: false,
-                children: [
-                  { id: 'eve-guitar-wireless', text: 'ワイヤレスシールド充電', checked: false, children: [] }
-                ]
-              },
-              { id: 'eve-guitar-battery', text: '予備電池', checked: false, children: [] },
-              { id: 'eve-guitar-strings', text: '予備弦', checked: false, children: [] }
-            ]
-          },
-          {
-            id: 'eve-other',
-            text: 'その他',
-            checked: false,
-            children: [
-              { id: 'eve-other-stand', text: '譜面台', checked: false, children: [] },
-              {
-                id: 'eve-other-tablet',
-                text: 'タブレット/譜面',
-                checked: false,
-                children: [
-                  { id: 'eve-other-tablet-charge', text: 'タブレット充電', checked: false, children: [] }
-                ]
-              },
-              { id: 'eve-other-memo', text: '諸メモ', checked: false, children: [] },
-              { id: 'eve-other-shoes', text: '靴', checked: false, children: [] },
-              { id: 'eve-other-rain', text: '雨対策', checked: false, children: [] },
-              { id: 'eve-other-extension', text: '延長コード', checked: false, children: [] }
-            ]
-          }
-        ]
+        children: []
       },
       {
-        id: 'timing-day',
-        text: '【当日】',
+        id: 'todo-shopping',
+        text: '買い物',
+        kind: 'check',
         checked: false,
         collapsed: false,
-        children: [
-          {
-            id: 'day-guitar',
-            text: 'ギター',
-            checked: false,
-            children: [
-              { id: 'day-guitar-wireless', text: '充電済ワイヤレスシールド', checked: false, children: [] }
-            ]
-          },
-          {
-            id: 'day-other',
-            text: 'その他',
-            checked: false,
-            children: [
-              { id: 'day-other-tablet', text: '充電済タブレット', checked: false, children: [] },
-              { id: 'day-other-drink', text: '飲み物', checked: false, children: [] }
-            ]
-          }
-        ]
+        children: []
       }
     ];
+
+    let isEditMode = false;
+    let activeAddTargetId = null;
+    let activeEditTargetId = null;
+    let activeDeleteTargetId = null;
+    let showResetConfirm = false;
+
+    // ドラッグ状態（同一階層内のみ）
+    let dragState = null;
 
     function clone(obj) {
       return JSON.parse(JSON.stringify(obj));
@@ -342,10 +424,22 @@
       return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
     }
 
+    function normalizeNodes(nodes) {
+      for (const node of nodes) {
+        if (!node.kind) node.kind = 'check';
+        if (!Array.isArray(node.children)) node.children = [];
+        normalizeNodes(node.children);
+      }
+    }
+
     function loadData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          normalizeNodes(parsed);
+          return parsed;
+        }
       } catch (e) {
         console.warn('localStorage読み込みエラー:', e);
       }
@@ -366,7 +460,9 @@
       for (const node of nodes) {
         if (node.children && node.children.length > 0) {
           syncParentChecks(node.children);
-          node.checked = node.children.every(child => child.checked);
+          if (node.kind !== 'note') {
+            node.checked = node.children.every(child => child.checked);
+          }
         }
       }
     }
@@ -387,6 +483,37 @@
           uncheckAllRecursive(node.children);
         }
       }
+    }
+
+    function findSiblingArrayById(nodes, targetId) {
+      if (nodes.some(n => n.id === targetId)) return nodes;
+      for (const node of nodes) {
+        if (node.children) {
+          const found = findSiblingArrayById(node.children, targetId);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function reorderWithinSiblings(sourceId, targetId, placeAfter) {
+      if (sourceId === targetId) return false;
+      const sourceArr = findSiblingArrayById(items, sourceId);
+      const targetArr = findSiblingArrayById(items, targetId);
+      if (!sourceArr || !targetArr || sourceArr !== targetArr) return false;
+
+      const fromIdx = sourceArr.findIndex(n => n.id === sourceId);
+      const targetIdx = sourceArr.findIndex(n => n.id === targetId);
+      if (fromIdx === -1 || targetIdx === -1) return false;
+
+      const [moved] = sourceArr.splice(fromIdx, 1);
+      let insertIdx = sourceArr.findIndex(n => n.id === targetId);
+      if (insertIdx === -1) {
+        insertIdx = targetIdx;
+      }
+      if (placeAfter) insertIdx += 1;
+      sourceArr.splice(insertIdx, 0, moved);
+      return true;
     }
 
     function deleteNodeById(nodes, targetId) {
@@ -435,14 +562,107 @@
       return svg;
     }
 
+    function clearDragIndicators() {
+      document.querySelectorAll('.drag-over-before, .drag-over-after, .dragging').forEach(el => {
+        el.classList.remove('drag-over-before', 'drag-over-after', 'dragging');
+      });
+    }
+
+    function startPointerDrag(e, node, sourceLi) {
+      if (!isEditMode) return;
+      e.preventDefault();
+
+      const ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      ghost.textContent = node.text;
+      ghost.style.left = `${e.clientX + 12}px`;
+      ghost.style.top = `${e.clientY - 16}px`;
+      document.body.appendChild(ghost);
+
+      sourceLi.classList.add('dragging');
+      dragState = {
+        sourceId: node.id,
+        sourceArr: findSiblingArrayById(items, node.id),
+        sourceLi,
+        ghost,
+        hoverTargetId: null,
+        placeAfter: false
+      };
+
+      const handleMove = (ev) => {
+        if (!dragState) return;
+        dragState.ghost.style.left = `${ev.clientX + 12}px`;
+        dragState.ghost.style.top = `${ev.clientY - 16}px`;
+
+        const under = document.elementFromPoint(ev.clientX, ev.clientY);
+        const candidateLi = under ? under.closest('li.node') : null;
+
+        document.querySelectorAll('.drag-over-before, .drag-over-after').forEach(el => {
+          el.classList.remove('drag-over-before', 'drag-over-after');
+        });
+        dragState.hoverTargetId = null;
+
+        if (!candidateLi) return;
+        const candidateId = candidateLi.dataset.nodeId;
+        if (!candidateId || candidateId === dragState.sourceId) return;
+
+        // 同じ階層（同じ親配列）の要素だけ受け付ける
+        const candidateArr = findSiblingArrayById(items, candidateId);
+        if (!candidateArr || candidateArr !== dragState.sourceArr) return;
+
+        const targetEl = candidateLi.dataset.depth === '0'
+          ? candidateLi.closest('.tree-card')
+          : candidateLi;
+        const rect = candidateLi.querySelector('.node-row').getBoundingClientRect();
+        const placeAfter = ev.clientY > rect.top + rect.height / 2;
+
+        targetEl.classList.add(placeAfter ? 'drag-over-after' : 'drag-over-before');
+        dragState.hoverTargetId = candidateId;
+        dragState.placeAfter = placeAfter;
+      };
+
+      const handleEnd = () => {
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', handleEnd);
+        window.removeEventListener('pointercancel', handleEnd);
+
+        if (!dragState) return;
+        const { sourceId, hoverTargetId, placeAfter, ghost: g } = dragState;
+        if (g && g.parentNode) g.parentNode.removeChild(g);
+        dragState = null;
+        clearDragIndicators();
+
+        if (hoverTargetId && reorderWithinSiblings(sourceId, hoverTargetId, placeAfter)) {
+          saveData();
+          render();
+        }
+      };
+
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', handleEnd);
+      window.addEventListener('pointercancel', handleEnd);
+    }
+
     function renderNode(node, depth = 0) {
       const li = document.createElement('li');
+      const hasChildren = node.children && node.children.length > 0;
+      const isNote = node.kind === 'note';
       li.className = 'node';
+      li.dataset.nodeId = node.id;
+      li.dataset.depth = String(depth);
 
       const row = document.createElement('div');
       row.className = 'node-row';
 
-      const hasChildren = node.children && node.children.length > 0;
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'drag-handle';
+      handle.textContent = '⋮⋮';
+      handle.title = '同じ階層内でドラッグして並べ替え';
+      handle.setAttribute('aria-label', '並べ替え');
+      handle.addEventListener('pointerdown', (e) => startPointerDrag(e, node, li));
+      row.appendChild(handle);
+
       const isTopLevel = depth === 0 && hasChildren;
 
       if (isTopLevel) {
@@ -460,31 +680,52 @@
         row.appendChild(collapseBtn);
       }
 
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.checked = !!node.checked;
+      let toggleAction;
 
-      if (hasChildren) {
-        const sub = countLeafProgress(node.children);
-        checkbox.indeterminate = sub.done > 0 && sub.done < sub.total;
+      if (isNote) {
+        const hyphenBtn = document.createElement('button');
+        hyphenBtn.type = 'button';
+        hyphenBtn.className = 'hyphen-btn' + (node.checked ? ' checked' : '');
+        hyphenBtn.textContent = '−';
+        hyphenBtn.title = '手動確認項目（タップで完了切替）';
+        toggleAction = () => {
+          node.checked = !node.checked;
+          saveData();
+          render();
+        };
+        hyphenBtn.addEventListener('click', toggleAction);
+        row.appendChild(hyphenBtn);
+      } else {
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = !!node.checked;
+
+        if (hasChildren) {
+          const sub = countLeafProgress(node.children);
+          checkbox.indeterminate = sub.done > 0 && sub.done < sub.total;
+        }
+
+        toggleAction = () => {
+          const nextChecked = !node.checked;
+          setCheckedRecursive(node, nextChecked);
+          syncParentChecks(items);
+          saveData();
+          render();
+        };
+
+        checkbox.addEventListener('change', () => {
+          setCheckedRecursive(node, checkbox.checked);
+          syncParentChecks(items);
+          saveData();
+          render();
+        });
+        row.appendChild(checkbox);
       }
-
-      checkbox.addEventListener('change', () => {
-        setCheckedRecursive(node, checkbox.checked);
-        syncParentChecks(items);
-        saveData();
-        render();
-      });
 
       const label = document.createElement('span');
       label.className = 'node-label' + (node.checked ? ' checked' : '');
       label.textContent = node.text;
-      label.addEventListener('click', () => {
-        checkbox.checked = !checkbox.checked;
-        checkbox.dispatchEvent(new Event('change'));
-      });
-
-      row.appendChild(checkbox);
+      label.addEventListener('click', toggleAction);
       row.appendChild(label);
 
       if (hasChildren) {
@@ -498,27 +739,46 @@
       const actions = document.createElement('div');
       actions.className = 'node-actions';
 
-      const addBtn = document.createElement('button');
-      addBtn.type = 'button';
-      addBtn.className = 'icon-btn';
-      addBtn.title = '下の階層に項目を追加';
-      addBtn.textContent = '＋';
-      addBtn.addEventListener('click', () => {
-        const text = prompt(`「${node.text}」の下に追加する項目名:`);
-        if (text && text.trim()) {
-          node.children = node.children || [];
-          node.children.push({
-            id: generateId(),
-            text: text.trim(),
-            checked: false,
-            children: []
-          });
-          if (isTopLevel) node.collapsed = false;
-          syncParentChecks(items);
-          saveData();
-          render();
-        }
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'icon-btn';
+      renameBtn.textContent = '✎';
+      renameBtn.title = '項目名を編集';
+      renameBtn.addEventListener('click', () => {
+        activeAddTargetId = null;
+        activeDeleteTargetId = null;
+        activeEditTargetId = activeEditTargetId === node.id ? null : node.id;
+        render();
       });
+      actions.appendChild(renameBtn);
+
+      const kindBtn = document.createElement('button');
+      kindBtn.type = 'button';
+      kindBtn.className = 'icon-btn kind-btn';
+      kindBtn.textContent = isNote ? '☑' : '−';
+      kindBtn.title = isNote ? 'チェックボックスに切替' : '確認項目（−）に切替';
+      kindBtn.addEventListener('click', () => {
+        node.kind = isNote ? 'check' : 'note';
+        syncParentChecks(items);
+        saveData();
+        render();
+      });
+      actions.appendChild(kindBtn);
+
+      if (depth < MAX_DEPTH) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'icon-btn';
+        addBtn.title = '下の階層に項目を追加';
+        addBtn.textContent = '＋';
+        addBtn.addEventListener('click', () => {
+          activeEditTargetId = null;
+          activeDeleteTargetId = null;
+          activeAddTargetId = activeAddTargetId === node.id ? null : node.id;
+          render();
+        });
+        actions.appendChild(addBtn);
+      }
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -526,18 +786,137 @@
       delBtn.title = '削除';
       delBtn.textContent = '×';
       delBtn.addEventListener('click', () => {
-        if (confirm(`「${node.text}」を削除しますか？（下の階層も消えます）`)) {
-          deleteNodeById(items, node.id);
+        activeAddTargetId = null;
+        activeEditTargetId = null;
+        activeDeleteTargetId = activeDeleteTargetId === node.id ? null : node.id;
+        render();
+      });
+      actions.appendChild(delBtn);
+
+      row.appendChild(actions);
+      li.appendChild(row);
+
+      if (isEditMode && activeEditTargetId === node.id) {
+        const form = document.createElement('form');
+        form.className = 'inline-add-form';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = node.text;
+        input.required = true;
+
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'submit';
+        submitBtn.textContent = '保存';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = '取消';
+        cancelBtn.addEventListener('click', () => {
+          activeEditTargetId = null;
+          render();
+        });
+
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = input.value.trim();
+          if (!val) return;
+          node.text = val;
+          activeEditTargetId = null;
+          saveData();
+          render();
+        });
+
+        form.appendChild(input);
+        form.appendChild(submitBtn);
+        form.appendChild(cancelBtn);
+        li.appendChild(form);
+        setTimeout(() => {
+          input.focus();
+          input.select();
+        }, 0);
+      }
+
+      if (isEditMode && activeAddTargetId === node.id && depth < MAX_DEPTH) {
+        const form = document.createElement('form');
+        form.className = 'inline-add-form';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = `「${node.text}」の下に追加`;
+        input.required = true;
+
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'submit';
+        submitBtn.textContent = '追加';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = '取消';
+        cancelBtn.addEventListener('click', () => {
+          activeAddTargetId = null;
+          render();
+        });
+
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = input.value.trim();
+          if (!val) return;
+          node.children = node.children || [];
+          node.children.push({
+            id: generateId(),
+            text: val,
+            kind: 'check',
+            checked: false,
+            children: []
+          });
+          if (isTopLevel) node.collapsed = false;
+          activeAddTargetId = null;
           syncParentChecks(items);
           saveData();
           render();
-        }
-      });
+        });
 
-      actions.appendChild(addBtn);
-      actions.appendChild(delBtn);
-      row.appendChild(actions);
-      li.appendChild(row);
+        form.appendChild(input);
+        form.appendChild(submitBtn);
+        form.appendChild(cancelBtn);
+        li.appendChild(form);
+        setTimeout(() => input.focus(), 0);
+      }
+
+      if (isEditMode && activeDeleteTargetId === node.id) {
+        const confirmBox = document.createElement('div');
+        confirmBox.className = 'inline-add-form';
+
+        const box = document.createElement('span');
+        box.className = 'inline-confirm';
+        box.textContent = `「${node.text}」を削除？`;
+
+        const yesBtn = document.createElement('button');
+        yesBtn.type = 'button';
+        yesBtn.className = 'danger';
+        yesBtn.textContent = 'はい';
+        yesBtn.addEventListener('click', () => {
+          deleteNodeById(items, node.id);
+          activeDeleteTargetId = null;
+          syncParentChecks(items);
+          saveData();
+          render();
+        });
+
+        const noBtn = document.createElement('button');
+        noBtn.type = 'button';
+        noBtn.textContent = 'いいえ';
+        noBtn.addEventListener('click', () => {
+          activeDeleteTargetId = null;
+          render();
+        });
+
+        box.appendChild(yesBtn);
+        box.appendChild(noBtn);
+        confirmBox.appendChild(box);
+        li.appendChild(confirmBox);
+      }
 
       if (hasChildren && !(isTopLevel && node.collapsed)) {
         const ul = document.createElement('ul');
@@ -551,18 +930,70 @@
       return li;
     }
 
+    function renderResetConfirm() {
+      const area = document.getElementById('resetConfirmArea');
+      area.innerHTML = '';
+      if (!showResetConfirm || !isEditMode) return;
+
+      const box = document.createElement('span');
+      box.className = 'inline-confirm';
+      box.textContent = 'デフォルトに戻す？';
+
+      const yesBtn = document.createElement('button');
+      yesBtn.type = 'button';
+      yesBtn.className = 'danger';
+      yesBtn.textContent = 'はい';
+      yesBtn.addEventListener('click', () => {
+        items = clone(DEFAULT_DATA);
+        showResetConfirm = false;
+        activeAddTargetId = null;
+        activeEditTargetId = null;
+        activeDeleteTargetId = null;
+        syncParentChecks(items);
+        saveData();
+        render();
+      });
+
+      const noBtn = document.createElement('button');
+      noBtn.type = 'button';
+      noBtn.textContent = 'いいえ';
+      noBtn.addEventListener('click', () => {
+        showResetConfirm = false;
+        renderResetConfirm();
+      });
+
+      box.appendChild(yesBtn);
+      box.appendChild(noBtn);
+      area.appendChild(box);
+    }
+
     function render() {
-      const root = document.getElementById('treeRoot');
+      document.body.classList.toggle('editing', isEditMode);
+
+      const editBtn = document.getElementById('editModeBtn');
+      editBtn.textContent = isEditMode ? '編集完了' : '編集';
+      editBtn.classList.toggle('active-mode', isEditMode);
+
+      const root = document.getElementById('cardsRoot');
       root.innerHTML = '';
 
       if (items.length === 0) {
+        const card = document.createElement('div');
+        card.className = 'tree-card';
         const empty = document.createElement('div');
         empty.className = 'empty-state';
-        empty.textContent = '項目がありません。上の欄から追加してください。';
-        root.appendChild(empty);
+        empty.textContent = '項目がありません。編集モードから追加してください。';
+        card.appendChild(empty);
+        root.appendChild(card);
       } else {
         for (const item of items) {
-          root.appendChild(renderNode(item, 0));
+          const card = document.createElement('div');
+          card.className = 'tree-card';
+          const ul = document.createElement('ul');
+          ul.className = 'tree';
+          ul.appendChild(renderNode(item, 0));
+          card.appendChild(ul);
+          root.appendChild(card);
         }
       }
 
@@ -570,7 +1001,18 @@
       const summary = document.getElementById('summary');
       const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
       summary.textContent = `完了: ${progress.done} / ${progress.total} 項目 (${pct}%)`;
+
+      renderResetConfirm();
     }
+
+    document.getElementById('editModeBtn').addEventListener('click', () => {
+      isEditMode = !isEditMode;
+      activeAddTargetId = null;
+      activeEditTargetId = null;
+      activeDeleteTargetId = null;
+      if (!isEditMode) showResetConfirm = false;
+      render();
+    });
 
     document.getElementById('addRootForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -580,6 +1022,7 @@
       items.push({
         id: generateId(),
         text,
+        kind: 'check',
         checked: false,
         collapsed: false,
         children: []
@@ -597,11 +1040,8 @@
     });
 
     document.getElementById('resetSampleBtn').addEventListener('click', () => {
-      if (confirm('初期データに戻しますか？現在の変更は消えます。')) {
-        items = clone(DEFAULT_DATA);
-        saveData();
-        render();
-      }
+      showResetConfirm = !showResetConfirm;
+      renderResetConfirm();
     });
 
     syncParentChecks(items);
