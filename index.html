@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LIVE 持ち物チェックリスト</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --border: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 14px 60px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+    }
+
+    .progress-summary {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: #f3f4f6;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button.danger {
+      color: var(--danger);
+    }
+
+    .add-root-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .add-root-form input {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+    }
+
+    .tree-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    ul.tree {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    ul.tree ul.tree {
+      margin-left: 26px;
+      padding-left: 10px;
+      border-left: 2px solid var(--border);
+      margin-top: 4px;
+    }
+
+    li.node {
+      margin: 6px 0;
+    }
+
+    .node-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 6px;
+      border-radius: 8px;
+    }
+
+    .node-row:hover {
+      background: #f9fafb;
+    }
+
+    .collapse-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .chevron {
+      width: 14px;
+      height: 14px;
+      display: block;
+      transition: transform 0.15s ease;
+      transform: rotate(90deg);
+    }
+
+    .collapse-btn.collapsed .chevron {
+      transform: rotate(0deg);
+    }
+
+    .node-row input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .node-label {
+      flex: 1;
+      font-size: 1rem;
+      cursor: pointer;
+      word-break: break-word;
+    }
+
+    .node-label.checked {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .node-badge {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: #f3f4f6;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .node-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      padding: 4px 8px;
+      font-size: 0.85rem;
+      border-radius: 6px;
+      min-width: 30px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 0;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>LIVE 持ち物チェックリスト</h1>
+      <div class="progress-summary" id="summary"></div>
+    </header>
+
+    <div class="toolbar">
+      <button id="uncheckAllBtn" class="primary">チェックを全部外す</button>
+      <button id="resetSampleBtn">初期データに戻す</button>
+    </div>
+
+    <form class="add-root-form" id="addRootForm">
+      <input type="text" id="rootInput" placeholder="新しい大項目を追加（例：前日・当日など）" required>
+      <button type="submit" class="primary">追加</button>
+    </form>
+
+    <div class="tree-card">
+      <ul class="tree" id="treeRoot"></ul>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'live_checklist_tree_v7';
+
+    const DEFAULT_DATA = [
+      {
+        id: 'timing-eve',
+        text: '【前日】',
+        checked: false,
+        collapsed: false,
+        children: [
+          {
+            id: 'eve-amp',
+            text: 'アンプ',
+            checked: false,
+            children: [
+              { id: 'eve-amp-body', text: 'アンプ本体', checked: false, children: [] },
+              { id: 'eve-amp-power', text: 'アンプ電源コード', checked: false, children: [] }
+            ]
+          },
+          {
+            id: 'eve-mic',
+            text: 'マイク',
+            checked: false,
+            children: [
+              { id: 'eve-mic-body', text: 'マイク本体', checked: false, children: [] },
+              {
+                id: 'eve-mic-cable',
+                text: 'マイクシールド',
+                checked: false,
+                children: [
+                  { id: 'eve-mic-terminal', text: '端子確認', checked: false, children: [] }
+                ]
+              }
+            ]
+          },
+          {
+            id: 'eve-guitar',
+            text: 'ギター',
+            checked: false,
+            children: [
+              { id: 'eve-guitar-body', text: 'ギター本体', checked: false, children: [] },
+              { id: 'eve-guitar-pick', text: 'ピック', checked: false, children: [] },
+              {
+                id: 'eve-guitar-cable',
+                text: 'シールド',
+                checked: false,
+                children: [
+                  { id: 'eve-guitar-wireless', text: 'ワイヤレスシールド充電', checked: false, children: [] }
+                ]
+              },
+              { id: 'eve-guitar-battery', text: '予備電池', checked: false, children: [] },
+              { id: 'eve-guitar-strings', text: '予備弦', checked: false, children: [] }
+            ]
+          },
+          {
+            id: 'eve-other',
+            text: 'その他',
+            checked: false,
+            children: [
+              { id: 'eve-other-stand', text: '譜面台', checked: false, children: [] },
+              {
+                id: 'eve-other-tablet',
+                text: 'タブレット/譜面',
+                checked: false,
+                children: [
+                  { id: 'eve-other-tablet-charge', text: 'タブレット充電', checked: false, children: [] }
+                ]
+              },
+              { id: 'eve-other-memo', text: '諸メモ', checked: false, children: [] },
+              { id: 'eve-other-shoes', text: '靴', checked: false, children: [] },
+              { id: 'eve-other-rain', text: '雨対策', checked: false, children: [] },
+              { id: 'eve-other-extension', text: '延長コード', checked: false, children: [] }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'timing-day',
+        text: '【当日】',
+        checked: false,
+        collapsed: false,
+        children: [
+          {
+            id: 'day-guitar',
+            text: 'ギター',
+            checked: false,
+            children: [
+              { id: 'day-guitar-wireless', text: '充電済ワイヤレスシールド', checked: false, children: [] }
+            ]
+          },
+          {
+            id: 'day-other',
+            text: 'その他',
+            checked: false,
+            children: [
+              { id: 'day-other-tablet', text: '充電済タブレット', checked: false, children: [] },
+              { id: 'day-other-drink', text: '飲み物', checked: false, children: [] }
+            ]
+          }
+        ]
+      }
+    ];
+
+    function clone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function generateId() {
+      return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('localStorage読み込みエラー:', e);
+      }
+      return clone(DEFAULT_DATA);
+    }
+
+    let items = loadData();
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {
+        console.warn('localStorage保存エラー:', e);
+      }
+    }
+
+    function syncParentChecks(nodes) {
+      for (const node of nodes) {
+        if (node.children && node.children.length > 0) {
+          syncParentChecks(node.children);
+          node.checked = node.children.every(child => child.checked);
+        }
+      }
+    }
+
+    function setCheckedRecursive(node, checked) {
+      node.checked = checked;
+      if (node.children && node.children.length > 0) {
+        for (const child of node.children) {
+          setCheckedRecursive(child, checked);
+        }
+      }
+    }
+
+    function uncheckAllRecursive(nodes) {
+      for (const node of nodes) {
+        node.checked = false;
+        if (node.children && node.children.length > 0) {
+          uncheckAllRecursive(node.children);
+        }
+      }
+    }
+
+    function deleteNodeById(nodes, targetId) {
+      const idx = nodes.findIndex(n => n.id === targetId);
+      if (idx !== -1) {
+        nodes.splice(idx, 1);
+        return true;
+      }
+      for (const node of nodes) {
+        if (node.children && deleteNodeById(node.children, targetId)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function countLeafProgress(nodes) {
+      let total = 0;
+      let done = 0;
+      for (const node of nodes) {
+        if (node.children && node.children.length > 0) {
+          const sub = countLeafProgress(node.children);
+          total += sub.total;
+          done += sub.done;
+        } else {
+          total += 1;
+          if (node.checked) done += 1;
+        }
+      }
+      return { total, done };
+    }
+
+    function createChevronSvg() {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.setAttribute('class', 'chevron');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M5.5 3.5L10.5 8L5.5 12.5');
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '2');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+      return svg;
+    }
+
+    function renderNode(node, depth = 0) {
+      const li = document.createElement('li');
+      li.className = 'node';
+
+      const row = document.createElement('div');
+      row.className = 'node-row';
+
+      const hasChildren = node.children && node.children.length > 0;
+      const isTopLevel = depth === 0 && hasChildren;
+
+      if (isTopLevel) {
+        const collapseBtn = document.createElement('button');
+        collapseBtn.type = 'button';
+        collapseBtn.className = 'collapse-btn' + (node.collapsed ? ' collapsed' : '');
+        collapseBtn.title = node.collapsed ? '開く' : '折りたたむ';
+        collapseBtn.setAttribute('aria-label', node.collapsed ? '開く' : '折りたたむ');
+        collapseBtn.appendChild(createChevronSvg());
+        collapseBtn.addEventListener('click', () => {
+          node.collapsed = !node.collapsed;
+          saveData();
+          render();
+        });
+        row.appendChild(collapseBtn);
+      }
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = !!node.checked;
+
+      if (hasChildren) {
+        const sub = countLeafProgress(node.children);
+        checkbox.indeterminate = sub.done > 0 && sub.done < sub.total;
+      }
+
+      checkbox.addEventListener('change', () => {
+        setCheckedRecursive(node, checkbox.checked);
+        syncParentChecks(items);
+        saveData();
+        render();
+      });
+
+      const label = document.createElement('span');
+      label.className = 'node-label' + (node.checked ? ' checked' : '');
+      label.textContent = node.text;
+      label.addEventListener('click', () => {
+        checkbox.checked = !checkbox.checked;
+        checkbox.dispatchEvent(new Event('change'));
+      });
+
+      row.appendChild(checkbox);
+      row.appendChild(label);
+
+      if (hasChildren) {
+        const sub = countLeafProgress(node.children);
+        const badge = document.createElement('span');
+        badge.className = 'node-badge';
+        badge.textContent = `${sub.done} / ${sub.total}`;
+        row.appendChild(badge);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'node-actions';
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'icon-btn';
+      addBtn.title = '下の階層に項目を追加';
+      addBtn.textContent = '＋';
+      addBtn.addEventListener('click', () => {
+        const text = prompt(`「${node.text}」の下に追加する項目名:`);
+        if (text && text.trim()) {
+          node.children = node.children || [];
+          node.children.push({
+            id: generateId(),
+            text: text.trim(),
+            checked: false,
+            children: []
+          });
+          if (isTopLevel) node.collapsed = false;
+          syncParentChecks(items);
+          saveData();
+          render();
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'icon-btn danger';
+      delBtn.title = '削除';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', () => {
+        if (confirm(`「${node.text}」を削除しますか？（下の階層も消えます）`)) {
+          deleteNodeById(items, node.id);
+          syncParentChecks(items);
+          saveData();
+          render();
+        }
+      });
+
+      actions.appendChild(addBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(actions);
+      li.appendChild(row);
+
+      if (hasChildren && !(isTopLevel && node.collapsed)) {
+        const ul = document.createElement('ul');
+        ul.className = 'tree';
+        for (const child of node.children) {
+          ul.appendChild(renderNode(child, depth + 1));
+        }
+        li.appendChild(ul);
+      }
+
+      return li;
+    }
+
+    function render() {
+      const root = document.getElementById('treeRoot');
+      root.innerHTML = '';
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.textContent = '項目がありません。上の欄から追加してください。';
+        root.appendChild(empty);
+      } else {
+        for (const item of items) {
+          root.appendChild(renderNode(item, 0));
+        }
+      }
+
+      const progress = countLeafProgress(items);
+      const summary = document.getElementById('summary');
+      const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
+      summary.textContent = `完了: ${progress.done} / ${progress.total} 項目 (${pct}%)`;
+    }
+
+    document.getElementById('addRootForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('rootInput');
+      const text = input.value.trim();
+      if (!text) return;
+      items.push({
+        id: generateId(),
+        text,
+        checked: false,
+        collapsed: false,
+        children: []
+      });
+      input.value = '';
+      syncParentChecks(items);
+      saveData();
+      render();
+    });
+
+    document.getElementById('uncheckAllBtn').addEventListener('click', () => {
+      uncheckAllRecursive(items);
+      saveData();
+      render();
+    });
+
+    document.getElementById('resetSampleBtn').addEventListener('click', () => {
+      if (confirm('初期データに戻しますか？現在の変更は消えます。')) {
+        items = clone(DEFAULT_DATA);
+        saveData();
+        render();
+      }
+    });
+
+    syncParentChecks(items);
+    render();
+  </script>
+</body>
+</html>
